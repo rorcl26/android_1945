@@ -1,0 +1,33 @@
+name: Build & Test Android APK
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Android SDK Docker image
+        run: docker build -f Dockerfile.builder -t warspace1945-builder .
+
+      - name: Run tests and build signed APK
+        run: |
+          docker run --rm \
+            -v "${{ github.workspace }}:/workspace" \
+            warspace1945-builder \
+            bash /workspace/build.sh
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: 1945-II-WarSpace-Android9-apk
+          path: dist/1945-II-WarSpace-Android9.apk
+          retention-days: 14
