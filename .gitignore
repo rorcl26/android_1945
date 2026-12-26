@@ -1,7 +1,17 @@
+# Android build outputs & signing files
 *.apk
 *.aab
+*.idsig
+*.jks
+*.keystore
+dist/
+
+# Gradle & IDE
 .gradle/
 build/
 app/build/
 local.properties
 .idea/
+
+# OS
+.DS_Store
