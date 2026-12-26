@@ -37,17 +37,7 @@ public final class GameEngine {
     public boolean autoFire = true;
     public boolean soundMuted = false;
 
-    private int p1DragPointerId = -1;
-    private float p1LastTouchX = 0f, p1LastTouchY = 0f;
-    private long p1LastTapMs = 0L;
-    private float p1LastTapX = -999f, p1LastTapY = -999f;
-    private float p1DragVelX = 0f;
-
-    private int p2DragPointerId = -1;
-    private float p2LastTouchX = 0f, p2LastTouchY = 0f;
-    private long p2LastTapMs = 0L;
-    private float p2LastTapX = -999f, p2LastTapY = -999f;
-    private float p2DragVelX = 0f;
+    public final TouchController touchController = new TouchController(this);
 
     // 4K 實境背景捲動與環境特效
     public float bgScrollY = 0f;
@@ -133,13 +123,13 @@ public final class GameEngine {
         }
     }
 
-    private void playSfx(int id) {
+    void playSfx(int id) {
         if (!soundMuted && soundSink != null) {
             soundSink.play(id);
         }
     }
 
-    private void setBgmPlaying(boolean playing) {
+    void setBgmPlaying(boolean playing) {
         if (bgmController != null) {
             bgmController.onBgmStateChanged(playing && !soundMuted);
         }
@@ -225,11 +215,7 @@ public final class GameEngine {
     }
 
     private void clearTouchPointers() {
-        p1DragPointerId = -1;
-        p2DragPointerId = -1;
-        p1DragVelX = 0f;
-        p2DragVelX = 0f;
-        bgSpeedMult = 1.0f;
+        touchController.clearPointers();
     }
 
     public void togglePause() {
@@ -299,317 +285,24 @@ public final class GameEngine {
         return player;
     }
 
-    private final Entities.SoundSink sfxProxy = new Entities.SoundSink() {
+    final Entities.SoundSink sfxProxy = new Entities.SoundSink() {
         @Override
         public void play(int sfxId) {
             playSfx(sfxId);
         }
     };
 
-    // ==================== 單人/雙人多點觸控處理 (邏輯座標 540x960) ====================
+    // ==================== 單人/雙人多點觸控處理 (邏輯座標 540x960，委派至 TouchController) ====================
     public void onTouchDown(int pointerId, float wx, float wy, long nowMs) {
-        if (state == GameConfig.STATE_SELECT) {
-            handleSelectTouch(wx, wy);
-            return;
-        }
-        if (state == GameConfig.STATE_PAUSED) {
-            handlePauseTouch(wx, wy);
-            return;
-        }
-        if (state == GameConfig.STATE_GAME_OVER) {
-            handleGameOverTouch(wx, wy);
-            return;
-        }
-        if (state == GameConfig.STATE_VICTORY) {
-            handleVictoryTouch(wx, wy);
-            return;
-        }
-        if (state == GameConfig.STATE_STAGE_CLEAR) {
-            return;
-        }
-
-        // 頂部 HUD 快捷鈕：靜音 (x=444) / 暫停 (x=504)
-        if (wy <= GameConfig.HUD_TOP_HEIGHT) {
-            if (wx >= 474f) {
-                togglePause();
-                return;
-            } else if (wx >= 418f) {
-                soundMuted = !soundMuted;
-                setBgmPlaying(!soundMuted);
-                return;
-            }
-        }
-
-        if (numPlayers == GameConfig.MODE_2P) {
-            handleCombatTouchDown2P(pointerId, wx, wy, nowMs);
-        } else {
-            handleCombatTouchDown1P(pointerId, wx, wy, nowMs);
-        }
-    }
-
-    private void handleCombatTouchDown1P(int pointerId, float wx, float wy, long nowMs) {
-        // 單手特技按鈕
-        float sbx = getSkillBtnX();
-        float sby = GameConfig.SKILL_BTN_Y;
-        if (Math.hypot(wx - sbx, wy - sby) <= GameConfig.SKILL_BTN_RADIUS + 14f) {
-            if (player != null) player.triggerSpecial(sfxProxy);
-            return;
-        }
-
-        // 連射切換按鈕
-        float afx = getAutoFireBtnX();
-        float afy = GameConfig.AUTOFIRE_BTN_Y;
-        if (Math.abs(wx - afx) <= GameConfig.AUTOFIRE_BTN_W * 0.5f + 8f
-                && Math.abs(wy - afy) <= GameConfig.AUTOFIRE_BTN_H * 0.5f + 8f) {
-            autoFire = !autoFire;
-            return;
-        }
-
-        // 雙擊畫面任一處觸發特技
-        if (nowMs - p1LastTapMs <= GameConfig.DOUBLE_TAP_WINDOW_MS
-                && Math.hypot(wx - p1LastTapX, wy - p1LastTapY) <= GameConfig.DOUBLE_TAP_MAX_DIST) {
-            if (player != null) player.triggerSpecial(sfxProxy);
-            p1LastTapMs = 0L;
-        } else {
-            p1LastTapMs = nowMs;
-            p1LastTapX = wx;
-            p1LastTapY = wy;
-        }
-
-        if (p1DragPointerId == -1) {
-            p1DragPointerId = pointerId;
-            p1LastTouchX = wx;
-            p1LastTouchY = wy;
-            p1DragVelX = 0f;
-        }
-    }
-
-    private void handleCombatTouchDown2P(int pointerId, float wx, float wy, long nowMs) {
-        // 左下 P1 特技 / 陣亡時為 P1 5命復活鈕
-        if (Math.hypot(wx - GameConfig.SKILL_BTN_X_P1, wy - GameConfig.SKILL_BTN_Y_2P)
-                <= GameConfig.SKILL_BTN_RADIUS_2P + 14f) {
-            if (player != null) {
-                if (player.alive) player.triggerSpecial(sfxProxy);
-                else revivePlayer(1);
-            }
-            return;
-        }
-        // 右下 P2 特技 / 陣亡時為 P2 5命復活鈕
-        if (Math.hypot(wx - GameConfig.SKILL_BTN_X_P2, wy - GameConfig.SKILL_BTN_Y_2P)
-                <= GameConfig.SKILL_BTN_RADIUS_2P + 14f) {
-            if (player2 != null) {
-                if (player2.alive) player2.triggerSpecial(sfxProxy);
-                else revivePlayer(2);
-            }
-            return;
-        }
-
-        // 左右半區多點觸控分配 (左半優先 P1，右半優先 P2)
-        boolean p1Can = (player != null && player.alive && p1DragPointerId == -1);
-        boolean p2Can = (player2 != null && player2.alive && p2DragPointerId == -1);
-        boolean leftSide = (wx < GameConfig.WORLD_WIDTH * 0.5f);
-
-        int assign = 0;
-        if (leftSide) {
-            if (p1Can) assign = 1;
-            else if (p2Can) assign = 2;
-        } else {
-            if (p2Can) assign = 2;
-            else if (p1Can) assign = 1;
-        }
-
-        if (assign == 1) {
-            if (nowMs - p1LastTapMs <= GameConfig.DOUBLE_TAP_WINDOW_MS
-                    && Math.hypot(wx - p1LastTapX, wy - p1LastTapY) <= GameConfig.DOUBLE_TAP_MAX_DIST) {
-                player.triggerSpecial(sfxProxy);
-                p1LastTapMs = 0L;
-            } else {
-                p1LastTapMs = nowMs;
-                p1LastTapX = wx;
-                p1LastTapY = wy;
-            }
-            p1DragPointerId = pointerId;
-            p1LastTouchX = wx;
-            p1LastTouchY = wy;
-            p1DragVelX = 0f;
-        } else if (assign == 2) {
-            if (nowMs - p2LastTapMs <= GameConfig.DOUBLE_TAP_WINDOW_MS
-                    && Math.hypot(wx - p2LastTapX, wy - p2LastTapY) <= GameConfig.DOUBLE_TAP_MAX_DIST) {
-                player2.triggerSpecial(sfxProxy);
-                p2LastTapMs = 0L;
-            } else {
-                p2LastTapMs = nowMs;
-                p2LastTapX = wx;
-                p2LastTapY = wy;
-            }
-            p2DragPointerId = pointerId;
-            p2LastTouchX = wx;
-            p2LastTouchY = wy;
-            p2DragVelX = 0f;
-        }
+        touchController.onTouchDown(pointerId, wx, wy, nowMs);
     }
 
     public void onTouchMove(int pointerId, float wx, float wy) {
-        if (state != GameConfig.STATE_PLAYING && state != GameConfig.STATE_BOSS_WARNING) return;
-
-        if (pointerId == p1DragPointerId && player != null && player.alive) {
-            float dx = (wx - p1LastTouchX) * GameConfig.TOUCH_DRAG_GAIN;
-            float dy = (wy - p1LastTouchY) * GameConfig.TOUCH_DRAG_GAIN;
-            p1LastTouchX = wx;
-            p1LastTouchY = wy;
-            player.x += dx;
-            player.y += dy;
-            player.clampPosition();
-            p1DragVelX = dx;
-            player.bankState = (dx < -1.2f) ? -1 : (dx > 1.2f ? 1 : 0);
-            if (dy < -1.8f) bgSpeedMult = 2.1f;
-            else if (p2DragPointerId == -1) bgSpeedMult = 1.0f;
-        } else if (pointerId == p2DragPointerId && player2 != null && player2.alive) {
-            float dx = (wx - p2LastTouchX) * GameConfig.TOUCH_DRAG_GAIN;
-            float dy = (wy - p2LastTouchY) * GameConfig.TOUCH_DRAG_GAIN;
-            p2LastTouchX = wx;
-            p2LastTouchY = wy;
-            player2.x += dx;
-            player2.y += dy;
-            player2.clampPosition();
-            p2DragVelX = dx;
-            player2.bankState = (dx < -1.2f) ? -1 : (dx > 1.2f ? 1 : 0);
-            if (dy < -1.8f) bgSpeedMult = 2.1f;
-        }
+        touchController.onTouchMove(pointerId, wx, wy);
     }
 
     public void onTouchUp(int pointerId) {
-        if (pointerId == p1DragPointerId) {
-            p1DragPointerId = -1;
-            p1DragVelX = 0f;
-            if (player != null) player.bankState = 0;
-        } else if (pointerId == p2DragPointerId) {
-            p2DragPointerId = -1;
-            p2DragVelX = 0f;
-            if (player2 != null) player2.bankState = 0;
-        }
-        if (p1DragPointerId == -1 && p2DragPointerId == -1) {
-            bgSpeedMult = 1.0f;
-        }
-    }
-
-    private void handleSelectTouch(float wx, float wy) {
-        // 1. 單人 / 雙人模式切換列 (y = 100..146)
-        if (wy >= 100f && wy <= 146f) {
-            if (wx >= 28f && wx <= 264f) {
-                setNumPlayers(GameConfig.MODE_1P);
-                playSfx(GameConfig.SFX_POWERUP);
-                return;
-            }
-            if (wx >= 276f && wx <= GameConfig.WORLD_WIDTH - 28f) {
-                setNumPlayers(GameConfig.MODE_2P);
-                playSfx(GameConfig.SFX_POWERUP);
-                return;
-            }
-        }
-
-        // 2. 雙人模式 P1 / P2 選機頁籤 (y = 152..184)
-        if (numPlayers == GameConfig.MODE_2P && wy >= 152f && wy <= 184f) {
-            if (wx >= 28f && wx <= 264f) {
-                selectingSlot = 1;
-                return;
-            }
-            if (wx >= 276f && wx <= GameConfig.WORLD_WIDTH - 28f) {
-                selectingSlot = 2;
-                return;
-            }
-        }
-
-        // 3. 4 張戰機卡片 (y = 190 + i * 106, height = 96)
-        for (int i = 0; i < GameConfig.FIGHTERS.length; i++) {
-            float top = 190f + i * 106f;
-            if (wx >= 28f && wx <= GameConfig.WORLD_WIDTH - 28f && wy >= top && wy <= top + 96f) {
-                if (numPlayers == GameConfig.MODE_1P) {
-                    if (selectedFighterIdx == i) {
-                        startGame(GameConfig.MODE_1P, selectedFighterIdx, p2FighterIdx, currentStageIdx);
-                    } else {
-                        selectedFighterIdx = i;
-                        playSfx(GameConfig.SFX_POWERUP);
-                    }
-                } else {
-                    // 2P 嚴格遵守 4 選 1 不重複規則
-                    if (selectingSlot == 1) {
-                        selectedFighterIdx = i;
-                        if (p2FighterIdx == selectedFighterIdx) {
-                            p2FighterIdx = (selectedFighterIdx + 1) % GameConfig.FIGHTERS.length;
-                        }
-                        selectingSlot = 2;
-                        playSfx(GameConfig.SFX_POWERUP);
-                    } else {
-                        if (i != selectedFighterIdx) {
-                            p2FighterIdx = i;
-                            playSfx(GameConfig.SFX_POWERUP);
-                        }
-                    }
-                }
-                return;
-            }
-        }
-
-        // 4. 關卡選擇列 (y = 626..684)
-        if (wy >= 626f && wy <= 684f) {
-            if (wx >= 28f && wx <= 116f) {
-                currentStageIdx = (currentStageIdx - 1 + GameConfig.STAGES.length) % GameConfig.STAGES.length;
-                return;
-            }
-            if (wx >= GameConfig.WORLD_WIDTH - 116f && wx <= GameConfig.WORLD_WIDTH - 28f) {
-                currentStageIdx = (currentStageIdx + 1) % GameConfig.STAGES.length;
-                return;
-            }
-        }
-
-        // 5. 設定列 (y = 702..758)
-        if (wy >= 702f && wy <= 758f) {
-            if (wx >= 28f && wx <= 262f) {
-                if (numPlayers == GameConfig.MODE_1P) leftHandMode = !leftHandMode;
-                else autoFire = !autoFire;
-                return;
-            }
-            if (wx >= 278f && wx <= GameConfig.WORLD_WIDTH - 28f) {
-                soundMuted = !soundMuted;
-                return;
-            }
-        }
-
-        // 6. 底部出擊按鈕 (y = 778..870)
-        if (wx >= 40f && wx <= GameConfig.WORLD_WIDTH - 40f && wy >= 778f && wy <= 870f) {
-            startGame(numPlayers, selectedFighterIdx, p2FighterIdx, currentStageIdx);
-        }
-    }
-
-    private void handlePauseTouch(float wx, float wy) {
-        if (wx < 80f || wx > GameConfig.WORLD_WIDTH - 80f) return;
-        if (wy >= 470f && wy <= 536f) {
-            togglePause();
-        } else if (wy >= 554f && wy <= 616f) {
-            if (numPlayers == GameConfig.MODE_1P) leftHandMode = !leftHandMode;
-            else autoFire = !autoFire;
-        } else if (wy >= 634f && wy <= 696f) {
-            returnToHangar();
-        }
-    }
-
-    private void handleGameOverTouch(float wx, float wy) {
-        if (wx < 64f || wx > GameConfig.WORLD_WIDTH - 64f) return;
-        if (wy >= 530f && wy <= 606f) {
-            revivePlayer(0);
-        } else if (wy >= 626f && wy <= 694f) {
-            returnToHangar();
-        }
-    }
-
-    private void handleVictoryTouch(float wx, float wy) {
-        if (wx < 64f || wx > GameConfig.WORLD_WIDTH - 64f) return;
-        if (wy >= 550f && wy <= 622f) {
-            startGame(numPlayers, selectedFighterIdx, p2FighterIdx, 0);
-        } else if (wy >= 642f && wy <= 708f) {
-            returnToHangar();
-        }
+        touchController.onTouchUp(pointerId);
     }
 
     // ==================== 每幀邏輯更新 ====================
@@ -646,11 +339,11 @@ public final class GameEngine {
         stageTime += dt;
         GameConfig.StageSpec st = currentStage();
 
-        updatePlayerUnit(player, p1DragPointerId, dt, true);
+        updatePlayerUnit(player, touchController.isP1Dragging(), dt, true);
         if (player2 != null) {
-            updatePlayerUnit(player2, p2DragPointerId, dt, false);
+            updatePlayerUnit(player2, touchController.isP2Dragging(), dt, false);
         }
-        if (p1DragPointerId == -1 && p2DragPointerId == -1) {
+        if (!touchController.isAnyPointerActive()) {
             bgSpeedMult += (1.0f - bgSpeedMult) * Math.min(1f, dt * 6f);
         }
 
@@ -832,19 +525,13 @@ public final class GameEngine {
         pruneDead();
     }
 
-    private void updatePlayerUnit(Entities.Player p, int ptrId, float dt, boolean isP1) {
+    private void updatePlayerUnit(Entities.Player p, boolean dragging, float dt, boolean isP1) {
         if (p == null || !p.alive) return;
         p.update(dt);
-        if (ptrId == -1) {
+        if (!dragging) {
             p.bankState = 0;
         } else {
-            if (isP1) {
-                p1DragVelX *= 0.8f;
-                if (Math.abs(p1DragVelX) < 0.4f) p.bankState = 0;
-            } else {
-                p2DragVelX *= 0.8f;
-                if (Math.abs(p2DragVelX) < 0.4f) p.bankState = 0;
-            }
+            touchController.decayBankVelocity(p, isP1);
         }
         if (frameCount % 3 == 0) {
             int flameCol = p.performingSpecial
@@ -853,7 +540,7 @@ public final class GameEngine {
             addParticle(p.x - 7f, p.y + 18f, 0f, 2.2f, 3.0f, 0.16f, flameCol, false);
             addParticle(p.x + 7f, p.y + 18f, 0f, 2.2f, 3.0f, 0.16f, flameCol, false);
         }
-        if (autoFire || ptrId != -1) {
+        if (autoFire || dragging) {
             Entities.Targetable closest = findClosestTarget(p.x, p.y);
             p.shoot(closest, playerBullets, sfxProxy);
         }

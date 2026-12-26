@@ -5,7 +5,7 @@
 ## 專案特色
 
 - **零 Gradle 建置流程**：直接透過 `aapt` → `javac` → `d8` → `zipalign` → `apksigner` 完成資源編譯、DEX 轉換、對齊與 v1/v2 簽署。
-- **核心邏輯與 UI 分離**：`GameEngine`、`Entities`、`GameConfig` 不依賴 Android UI，可在純 JVM 環境執行 `GameEngineTest` 自動化測試。
+- **核心邏輯與 UI 分離**：`GameEngine`、`TouchController`、`Entities`、`GameConfig` 不依賴 Android UI，可在純 JVM 環境執行 `GameEngineTest` 自動化測試。
 - **可重現 Docker 建置環境**：透過 `Dockerfile.builder` 封裝 JDK 17、Android SDK 28 與 Build Tools 30.0.3。
 - **內嵌高解析背景圖資**：包含 13 組 `4K WebP` 實境背景圖資（打包時透過 `-0 webp` 保持未壓縮以利快速載入）。
 - **GitHub Actions CI**：每次 push / PR 自動執行測試、建置並上傳 APK Artifact。
@@ -22,6 +22,7 @@
 ├── src/com/warspace1945/
 │   ├── GameConfig.java          # 遊戲常數與參數設定
 │   ├── Entities.java            # 遊戲實體定義
+│   ├── TouchController.java     # 單人/雙人多點觸控與 UI 點擊分派（純 Java）
 │   ├── GameEngine.java          # 核心邏輯（純 Java，可獨立測試）
 │   ├── GameRenderer.java        # 畫面繪製
 │   ├── GameSurfaceView.java     # SurfaceView 遊戲迴圈與觸控輸入
@@ -61,6 +62,7 @@ mkdir -p build/test_classes
 javac --release 8 -encoding UTF-8 -d build/test_classes \
   src/com/warspace1945/GameConfig.java \
   src/com/warspace1945/Entities.java \
+  src/com/warspace1945/TouchController.java \
   src/com/warspace1945/GameEngine.java \
   test/GameEngineTest.java
 java -cp build/test_classes com.warspace1945.GameEngineTest
