@@ -2,6 +2,33 @@
 
 使用**純 Android SDK 命令列工具鏈（零 Gradle）**建置的直向彈幕射擊遊戲，支援 Android 7.0–9.0（`minSdk 24` / `targetSdk 28`）。
 
+## 4K 戰區場景預覽
+
+遊戲內建 13 組 `4K (2160×3840) WebP` 空拍實境無縫捲動背景，切關時自動釋放舊貼圖以維持 Android 9 記憶體穩定：
+
+| 黎明海面 | 夕陽海岸 | 極光戰區 | 火山空域 |
+| :---: | :---: | :---: | :---: |
+| ![黎明海面](assets/bg_4k/bg_ocean_dawn_4k.webp) | ![夕陽海岸](assets/bg_4k/bg_sunset_coast_4k.webp) | ![極光戰區](assets/bg_4k/bg_aurora_4k.webp) | ![火山空域](assets/bg_4k/bg_volcano_4k.webp) |
+
+<details>
+<summary>查看更多戰區背景（共 13 組）</summary>
+
+| 珊瑚礁海域 | 荒漠戰線 | 叢林前線 | 工業基地 |
+| :---: | :---: | :---: | :---: |
+| ![珊瑚礁海域](assets/bg_4k/bg_coral_reef_4k.webp) | ![荒漠戰線](assets/bg_4k/bg_desert_4k.webp) | ![叢林前線](assets/bg_4k/bg_jungle_4k.webp) | ![工業基地](assets/bg_4k/bg_industrial_4k.webp) |
+
+| 極地冰原 | 夜海決戰 | 雷暴風眼 | 血月空戰 |
+| :---: | :---: | :---: | :---: |
+| ![極地冰原](assets/bg_4k/bg_arctic_ice_4k.webp) | ![夜海決戰](assets/bg_4k/bg_night_ocean_4k.webp) | ![雷暴風眼](assets/bg_4k/bg_thunderstorm_4k.webp) | ![血月空戰](assets/bg_4k/bg_blood_moon_4k.webp) |
+
+| 平流層高空 |
+| :---: |
+| ![平流層高空](assets/bg_4k/bg_stratosphere_4k.webp) |
+
+</details>
+
+> **實機截圖 / GIF 待補**：接上 Android 裝置或模擬器後，可將實機畫面存放於 `docs/`（如 `docs/screenshot-gameplay.png`、`docs/demo.gif`）並嵌於此區塊上方。
+
 ## 專案特色
 
 - **零 Gradle 建置流程**：直接透過 `aapt` → `javac` → `d8` → `zipalign` → `apksigner` 完成資源編譯、DEX 轉換、對齊與 v1/v2 簽署。
