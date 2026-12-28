@@ -14,26 +14,28 @@
 
 ```text
 .
-├── AndroidManifest.xml          # 應用程式資訊與相容性設定 (minSdk 24, targetSdk 28)
-├── Dockerfile.builder           # Android SDK 命令列建置映像檔
-├── build.sh                     # 6 步驟測試、編譯、打包、簽署與驗證腳本
-├── assets/                      # 遊戲背景與靜態圖資 (bg_4k/*.webp)
-├── res/                         # Android 資源檔
+├── AndroidManifest.xml            # 應用程式資訊與相容性設定 (minSdk 24, targetSdk 28)
+├── Dockerfile.builder             # Android SDK 命令列建置映像檔
+├── build.sh                       # 6 步驟測試、編譯、打包、簽署與驗證腳本
+├── assets/                        # 遊戲背景與靜態圖資 (bg_4k/*.webp)
+├── res/                           # Android 資源檔
 ├── src/com/warspace1945/
-│   ├── GameConfig.java          # 遊戲常數與參數設定
-│   ├── Entities.java            # 遊戲實體定義
-│   ├── TouchController.java     # 單人/雙人多點觸控與 UI 點擊分派（純 Java）
-│   ├── WaveSpawner.java         # 敵機/坦克/艦隊/Boss 波次生成（純 Java）
-│   ├── ParticleSystem.java      # 粒子與爆炸特效管理（純 Java）
-│   ├── GameEngine.java          # 核心邏輯（純 Java，可獨立測試）
-│   ├── GameRenderer.java        # 畫面繪製
-│   ├── GameSurfaceView.java     # SurfaceView 遊戲迴圈與觸控輸入
-│   ├── SoundEngine.java         # 音效引擎
-│   └── MainActivity.java        # Android 入口 Activity
+│   ├── GameConfig.java            # 遊戲常數與參數設定
+│   ├── Entities.java              # 遊戲實體定義
+│   ├── TouchController.java       # 單人/雙人多點觸控與 UI 點擊分派（純 Java）
+│   ├── WaveSpawner.java           # 敵機/坦克/艦隊/Boss 波次生成（純 Java）
+│   ├── ParticleSystem.java        # 粒子與爆炸特效管理（純 Java）
+│   ├── GameEngine.java            # 核心邏輯（純 Java，可獨立測試）
+│   ├── BackgroundLoader.java      # 4K WebP 主題背景載入與記憶體回收
+│   ├── HudAndOverlayRenderer.java # Top HUD、觸控按鈕、選機與結算畫面渲染
+│   ├── GameRenderer.java          # 4K 背景捲動與戰場實體渲染
+│   ├── GameSurfaceView.java       # SurfaceView 遊戲迴圈與觸控輸入
+│   ├── SoundEngine.java           # 音效引擎
+│   └── MainActivity.java          # Android 入口 Activity
 ├── test/
-│   └── GameEngineTest.java      # 核心邏輯與單手觸控自動化測試
+│   └── GameEngineTest.java        # 核心邏輯與單手觸控自動化測試
 └── .github/workflows/
-    └── build.yml                # GitHub Actions 自動測試與建置流程
+    └── build.yml                  # GitHub Actions 自動測試與建置流程
 ```
 
 ## 快速開始
