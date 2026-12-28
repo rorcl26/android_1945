@@ -11,19 +11,17 @@
 | ![黎明海面](assets/bg_4k/bg_ocean_dawn_4k.webp) | ![夕陽海岸](assets/bg_4k/bg_sunset_coast_4k.webp) | ![極光戰區](assets/bg_4k/bg_aurora_4k.webp) | ![火山空域](assets/bg_4k/bg_volcano_4k.webp) |
 
 <details>
-<summary>查看更多戰區背景（共 13 組）</summary>
+<summary>查看更多戰區背景（其餘 9 組）</summary>
 
-| 珊瑚礁海域 | 荒漠戰線 | 叢林前線 | 工業基地 |
-| :---: | :---: | :---: | :---: |
-| ![珊瑚礁海域](assets/bg_4k/bg_coral_reef_4k.webp) | ![荒漠戰線](assets/bg_4k/bg_desert_4k.webp) | ![叢林前線](assets/bg_4k/bg_jungle_4k.webp) | ![工業基地](assets/bg_4k/bg_industrial_4k.webp) |
+<br>
 
-| 極地冰原 | 夜海決戰 | 雷暴風眼 | 血月空戰 |
-| :---: | :---: | :---: | :---: |
-| ![極地冰原](assets/bg_4k/bg_arctic_ice_4k.webp) | ![夜海決戰](assets/bg_4k/bg_night_ocean_4k.webp) | ![雷暴風眼](assets/bg_4k/bg_thunderstorm_4k.webp) | ![血月空戰](assets/bg_4k/bg_blood_moon_4k.webp) |
-
-| 平流層高空 |
-| :---: |
-| ![平流層高空](assets/bg_4k/bg_stratosphere_4k.webp) |
+| 珊瑚礁海域 | 荒漠戰線 | 叢林前線 |
+| :---: | :---: | :---: |
+| ![珊瑚礁海域](assets/bg_4k/bg_coral_reef_4k.webp) | ![荒漠戰線](assets/bg_4k/bg_desert_4k.webp) | ![叢林前線](assets/bg_4k/bg_jungle_4k.webp) |
+| **工業基地** | **極地冰原** | **夜海決戰** |
+| ![工業基地](assets/bg_4k/bg_industrial_4k.webp) | ![極地冰原](assets/bg_4k/bg_arctic_ice_4k.webp) | ![夜海決戰](assets/bg_4k/bg_night_ocean_4k.webp) |
+| **雷暴風眼** | **血月空戰** | **平流層高空** |
+| ![雷暴風眼](assets/bg_4k/bg_thunderstorm_4k.webp) | ![血月空戰](assets/bg_4k/bg_blood_moon_4k.webp) | ![平流層高空](assets/bg_4k/bg_stratosphere_4k.webp) |
 
 </details>
 
