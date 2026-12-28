@@ -1,7 +1,6 @@
 package com.warspace1945;
 
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Random;
 
@@ -38,6 +37,8 @@ public final class GameEngine {
     public boolean soundMuted = false;
 
     public final TouchController touchController = new TouchController(this);
+    public final WaveSpawner waveSpawner = new WaveSpawner(this);
+    public final ParticleSystem particleSystem;
 
     // 4K 實境背景捲動與環境特效
     public float bgScrollY = 0f;
@@ -73,7 +74,6 @@ public final class GameEngine {
     public float midBossWarningTimer = 0f;
     public int aerialKillCount = 0;
 
-    private static final int MAX_PARTICLES = 160;
     private static final char[] DROP_POOL = new char[]{'P', 'P', 'P', 'S', 'S', 'L', 'L', 'B', 'W'};
 
     public GameEngine() {
@@ -86,6 +86,7 @@ public final class GameEngine {
 
     public GameEngine(Random rng) {
         this.rng = rng;
+        this.particleSystem = new ParticleSystem(this.particles, this.rng);
         initClouds();
         this.player = new Entities.Player(GameConfig.FIGHTERS[selectedFighterIdx], 1, false);
     }
@@ -203,13 +204,7 @@ public final class GameEngine {
         boss = null;
         stageTime = 0f;
         stateTimer = 0f;
-        enemySpawnTimer = 0.3f;
-        tankSpawnTimer = 2.8f;
-        shipSpawnTimer = 8.5f;
-        armadaSpawned = false;
-        fleetWarningTimer = 0f;
-        midBossSpawned = false;
-        midBossWarningTimer = 0f;
+        waveSpawner.reset();
         if (player != null) player.fireTimer = 0f;
         if (player2 != null) player2.fireTimer = 0f;
     }
@@ -262,7 +257,7 @@ public final class GameEngine {
         playerBullets.clear();
         enemyBullets.clear();
         powerUps.clear();
-        particles.clear();
+        particleSystem.clear();
         midBoss = null;
         bosses.clear();
         boss = null;
@@ -313,7 +308,7 @@ public final class GameEngine {
 
         frameCount++;
         updateBackground(dt);
-        updateParticles(dt);
+        particleSystem.update(dt);
 
         if (state == GameConfig.STATE_SELECT || state == GameConfig.STATE_GAME_OVER || state == GameConfig.STATE_VICTORY) {
             return;
@@ -347,23 +342,7 @@ public final class GameEngine {
             bgSpeedMult += (1.0f - bgSpeedMult) * Math.min(1f, dt * 6f);
         }
 
-        // BOSS 登場觸發 (1P 單大魔王 / 2P 雙大魔王)
-        if (stageTime >= st.spawnDuration && bosses.isEmpty()) {
-            state = GameConfig.STATE_BOSS_WARNING;
-            stateTimer = 2.4f;
-            if (numPlayers == GameConfig.MODE_2P) {
-                Entities.Boss b1 = new Entities.Boss(st, 1, true);
-                Entities.Boss b2 = new Entities.Boss(st, 2, true);
-                bosses.add(b1);
-                bosses.add(b2);
-                boss = b1;
-            } else {
-                Entities.Boss b1 = new Entities.Boss(st, 1, false);
-                bosses.add(b1);
-                boss = b1;
-            }
-            playSfx(GameConfig.SFX_BOSS_ALERT);
-        }
+        waveSpawner.spawnBossesIfReady(st);
         if (state == GameConfig.STATE_BOSS_WARNING) {
             stateTimer -= dt;
             if (stateTimer <= 0f) state = GameConfig.STATE_PLAYING;
@@ -374,7 +353,7 @@ public final class GameEngine {
             if (bosses.get(i).entering) anyBossEntering = true;
         }
         if (bosses.isEmpty() || anyBossEntering) {
-            spawnWaves(dt, st);
+            waveSpawner.spawnWaves(dt, st);
         }
 
         // 更新空戰敵機
@@ -567,103 +546,6 @@ public final class GameEngine {
         }
     }
 
-    private void spawnWaves(float dt, GameConfig.StageSpec st) {
-        boolean is2P = (numPlayers == GameConfig.MODE_2P);
-
-        // 1. 主力艦隊與巡邏艦
-        if (!armadaSpawned && stageTime >= st.spawnDuration * 0.38f) {
-            armadaSpawned = true;
-            fleetWarningTimer = 2.6f;
-            playSfx(GameConfig.SFX_BOSS_ALERT);
-            fleetShips.add(new Entities.FleetShip(155f, -90f, Entities.FleetShip.SHIP_BATTLESHIP, 0.9f, st.bulletSpeedMult, rng));
-            fleetShips.add(new Entities.FleetShip(385f, -140f, Entities.FleetShip.SHIP_CARRIER, 0.85f, st.bulletSpeedMult, rng));
-        }
-        shipSpawnTimer -= dt;
-        if (shipSpawnTimer <= 0f) {
-            shipSpawnTimer = (9.0f + rng.nextFloat() * 5.0f) * (is2P ? 0.7f : 1.0f);
-            float sx = rng.nextBoolean() ? (125f + rng.nextFloat() * 65f) : (350f + rng.nextFloat() * 65f);
-            int[] pool = {Entities.FleetShip.SHIP_GUNBOAT, Entities.FleetShip.SHIP_CRUISER, Entities.FleetShip.SHIP_BATTLESHIP};
-            fleetShips.add(new Entities.FleetShip(sx, -80f, pool[rng.nextInt(pool.length)], 1.0f, st.bulletSpeedMult, rng));
-        }
-
-        // 2. 中型大魔王
-        if (!midBossSpawned && stageTime >= st.midBossTime && midBoss == null) {
-            midBossSpawned = true;
-            midBoss = new Entities.MidBoss(st);
-            midBossWarningTimer = 2.5f;
-            playSfx(GameConfig.SFX_BOSS_ALERT);
-        }
-
-        // 3. 陸地裝甲戰車 (2P 數量加倍)
-        tankSpawnTimer -= dt;
-        if (tankSpawnTimer <= 0f) {
-            tankSpawnTimer = (3.2f + rng.nextFloat() * 2.2f) * (is2P ? 0.65f : 1.0f);
-            int tCount = is2P ? 2 : 1;
-            for (int k = 0; k < tCount; k++) {
-                float[] candidateX = {245f + rng.nextFloat() * 50f, 20f + rng.nextFloat() * 35f, 485f + rng.nextFloat() * 35f};
-                float tx = candidateX[rng.nextInt(candidateX.length)];
-                if (isLandPosition(tx, -25f - k * 25f)) {
-                    tanks.add(new Entities.Tank(tx, -25f - k * 25f, 0.95f + rng.nextFloat() * 0.35f, st.bulletSpeedMult, rng));
-                }
-            }
-        }
-
-        // 4. 畫面保底敵機數 (1P 保底 4 架 / 2P 保底加倍至 8 架)
-        int minAir = is2P ? 8 : 4;
-        int airCount = 0;
-        for (int i = 0; i < enemies.size(); i++) {
-            if (enemies.get(i).alive && enemies.get(i).kind != Entities.Enemy.KIND_DESTROYER) airCount++;
-        }
-        if (airCount < minAir) {
-            spawnAirEnemy(st, 1);
-        }
-
-        // 5. 常規波次 (2P 編隊數量與頻率加倍)
-        enemySpawnTimer -= dt;
-        if (enemySpawnTimer <= 0f) {
-            float rateFactor = is2P ? 0.55f : 1.0f;
-            enemySpawnTimer = ((1.15f + rng.nextFloat() * 0.95f) / Math.max(0.5f, st.enemyDensity)) * rateFactor;
-            spawnAirEnemy(st, (1 + rng.nextInt(2)) * (is2P ? 2 : 1));
-        }
-    }
-
-    private void spawnAirEnemy(GameConfig.StageSpec st, int count) {
-        int roll = rng.nextInt(100);
-        int kind;
-        if (roll < 44) kind = Entities.Enemy.KIND_SCOUT;
-        else if (roll < 74) kind = Entities.Enemy.KIND_INTERCEPTOR;
-        else if (roll < 90) kind = Entities.Enemy.KIND_BOMBER;
-        else kind = Entities.Enemy.KIND_GUNSHIP;
-
-        int dRoll = rng.nextInt(100);
-        int dir;
-        if (dRoll < 45) dir = Entities.Enemy.DIR_TOP;
-        else if (dRoll < 68) dir = Entities.Enemy.DIR_BOTTOM;
-        else if (dRoll < 84) dir = Entities.Enemy.DIR_LEFT;
-        else dir = Entities.Enemy.DIR_RIGHT;
-
-        int pat = rng.nextInt(4);
-        float spd = 2.6f + rng.nextFloat() * 1.2f;
-
-        for (int i = 0; i < count; i++) {
-            float sx, sy;
-            if (dir == Entities.Enemy.DIR_TOP) {
-                sx = 50f + rng.nextFloat() * (GameConfig.WORLD_WIDTH - 100f);
-                sy = -36f - i * 32f;
-            } else if (dir == Entities.Enemy.DIR_BOTTOM) {
-                sx = 50f + rng.nextFloat() * (GameConfig.WORLD_WIDTH - 100f);
-                sy = GameConfig.WORLD_HEIGHT + 36f + i * 32f;
-            } else if (dir == Entities.Enemy.DIR_LEFT) {
-                sx = -36f - i * 32f;
-                sy = 120f + rng.nextFloat() * (GameConfig.WORLD_HEIGHT - 340f);
-            } else {
-                sx = GameConfig.WORLD_WIDTH + 36f + i * 32f;
-                sy = 120f + rng.nextFloat() * (GameConfig.WORLD_HEIGHT - 340f);
-            }
-            enemies.add(new Entities.Enemy(sx, sy, kind, dir, pat, spd, st.bulletSpeedMult, rng));
-        }
-    }
-
     private boolean isInPlayfield(float x, float y, float r) {
         return x >= -r && x <= GameConfig.WORLD_WIDTH + r && y >= -r && y <= GameConfig.WORLD_HEIGHT + r;
     }
@@ -708,7 +590,7 @@ public final class GameEngine {
     }
 
     private void onEnemyKilled(float x, float y, boolean countsForDrop) {
-        enemySpawnTimer = Math.max(0.08f, enemySpawnTimer - 0.35f);
+        waveSpawner.onEnemyKilled();
         if (countsForDrop) {
             aerialKillCount++;
             if (aerialKillCount % 5 == 0) {
@@ -972,36 +854,15 @@ public final class GameEngine {
     }
 
     public void addParticle(float x, float y, float vx, float vy, float radius, float life, int color, boolean ring) {
-        if (particles.size() >= MAX_PARTICLES) particles.remove(0);
-        particles.add(new Entities.Particle(x, y, vx, vy, radius, life, color, ring));
+        particleSystem.addParticle(x, y, vx, vy, radius, life, color, ring);
     }
 
     public void addHitSparks(float x, float y, int color) {
-        for (int i = 0; i < 4; i++) {
-            double ang = rng.nextDouble() * Math.PI * 2.0;
-            float spd = 1.5f + rng.nextFloat() * 2.5f;
-            addParticle(x, y, (float) Math.cos(ang) * spd, (float) Math.sin(ang) * spd, 2.8f, 0.22f, color, false);
-        }
+        particleSystem.addHitSparks(x, y, color);
     }
 
     public void addExplosion(float x, float y, float scale) {
-        addParticle(x, y, 0f, 0f, 16f * scale, 0.36f, 0xFFFFDC64, true);
-        int count = Math.min(20, (int) (10 * scale));
-        int[] cols = {0xFFFFF0A0, 0xFFFF9620, 0xFFFF3A20, 0xFF606068};
-        for (int i = 0; i < count; i++) {
-            double ang = rng.nextDouble() * Math.PI * 2.0;
-            float spd = (1.2f + rng.nextFloat() * 3.8f) * Math.min(1.6f, scale);
-            addParticle(x, y, (float) Math.cos(ang) * spd, (float) Math.sin(ang) * spd,
-                    (3.5f + rng.nextFloat() * 5f) * Math.min(1.5f, scale),
-                    0.32f + rng.nextFloat() * 0.28f, cols[rng.nextInt(cols.length)], false);
-        }
-    }
-
-    private void updateParticles(float dt) {
-        Iterator<Entities.Particle> it = particles.iterator();
-        while (it.hasNext()) {
-            if (!it.next().update(dt)) it.remove();
-        }
+        particleSystem.addExplosion(x, y, scale);
     }
 
     private static float distSq(float x1, float y1, float x2, float y2) {

@@ -30,6 +30,8 @@ javac --release 8 -encoding UTF-8 -d "${BUILD_DIR}/test_classes" \
   "${ROOT_DIR}/src/com/warspace1945/GameConfig.java" \
   "${ROOT_DIR}/src/com/warspace1945/Entities.java" \
   "${ROOT_DIR}/src/com/warspace1945/TouchController.java" \
+  "${ROOT_DIR}/src/com/warspace1945/ParticleSystem.java" \
+  "${ROOT_DIR}/src/com/warspace1945/WaveSpawner.java" \
   "${ROOT_DIR}/src/com/warspace1945/GameEngine.java" \
   "${ROOT_DIR}/test/GameEngineTest.java"
 java -cp "${BUILD_DIR}/test_classes" com.warspace1945.GameEngineTest
